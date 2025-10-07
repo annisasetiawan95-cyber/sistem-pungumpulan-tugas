@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelas Digital: Portal Tugas Modern</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Mengganti font ke Playfair Display untuk nuansa elegan -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Poppins:wght@400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Mengaplikasikan font Playfair Display ke elemen utama */
+        body, h1, h2, h3, button, select, input[type="text"], input[type="password"] {
+            font-family: 'Playfair Display', serif;
+        }
+        /* Menggunakan font sans-serif untuk teks deskripsi agar mudah dibaca */
+        p, td, th, label, textarea, input, span, a {
+            font-family: 'Poppins', sans-serif;
+        }
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        /* Animasi untuk Modal dan Notifikasi */
+        @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(20px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-fade-in-up { animation: fade-in-up 0.3s ease-out forwards; }
+
+        @keyframes fade-in-down {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fade-out-up {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-20px); visibility: hidden; }
+        }
+        .animate-fade-in-down { animation: fade-in-down 0.5s ease-out forwards; }
+        .animate-fade-out-up { animation: fade-out-up 0.5s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="app" class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <!-- Konten aplikasi akan dirender di sini oleh JavaScript -->
+    </div>
+
+    <!-- Container untuk Modal -->
+    <div id="modal-container" class="hidden fixed inset-0 z-50"></div>
+    
+    <!-- Container untuk Notifikasi Toast -->
+    <div id="notification-container" class="fixed top-5 right-5 z-[100] w-full max-w-xs sm:max-w-sm"></div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // =================================================================================
+            // STATE & DATA MANAGEMENT
+            // =================================================================================
+            const deadlineTugas3 = new Date();
+            deadlineTugas3.setDate(deadlineTugas3.getDate() + 3);
+
+            const state = {
+                currentUserRole: null, 
+                currentUserName: null, 
+                users: {
+                    guru: [
+                        { username: 'guru', password: '123', nama: 'Ibu Guru Elegan' }
+                    ],
+                    siswa: [
+                        { username: 'siswa', password: '123', nama: 'Budi Santoso' },
+                        { username: 'siti', password: 'siti123', nama: 'Siti Aminah' },
+                        { username: 'siswa', password: 'siswa123', nama: 'Siswa Elegan'}
+                    ]
+                },
+                tugas: [
+                    {
+                        id: 1,
+                        judul: "Tugas 1: Analisis Puisi Klasik",
+                        deskripsi: "Buatlah analisis mendalam terhadap puisi 'Aku' karya Chairil Anwar. Fokus pada majas dan makna yang terkandung.",
+                        deadline: new Date('2025-10-10T23:59:00')
+                    },
+                    {
+                        id: 2,
+                        judul: "Tugas 2: Riset Sejarah Seni Rupa",
+                        deskripsi: "Siapkan presentasi (PPT) mengenai aliran seni Impresionisme. Sertakan tokoh-tokoh utamanya dan contoh karya.",
+                        deadline: new Date('2025-10-15T23:59:00')
+                    },
+                    {
+                        id: 3,
+                        judul: "Tugas 3: Esai Filsafat",
+                        deskripsi: "Tulis esai mengenai konsep 'Cogito, ergo sum' oleh René Descartes. Jelaskan implikasinya dalam filsafat modern.",
+                        deadline: deadlineTugas3
+                    }
+                ],
+                pengumpulan: [
+                     {
+                        id: 1,
+                        tugasId: 1,
+                        namaSiswa: "Budi Santoso",
+                        file: { name: 'analisis_puisi_budi.pdf', size: 1200 },
+                        tanggalKumpul: new Date('2025-10-09T10:00:00'),
+                        nilai: 90,
+                        komentarGuru: "Kerja bagus, Budi! Analisisnya sangat tajam dan referensinya lengkap."
+                    },
+                    {
+                        id: 2,
+                        tugasId: 2,
+                        namaSiswa: "Siti Aminah",
+                        file: { name: 'presentasi_impresionisme_siti.pptx', size: 2500 },
+                        tanggalKumpul: new Date('2025-10-14T15:30:00'),
+                        nilai: 85,
+                        komentarGuru: "Presentasi menarik dan informatif. Lain kali, perbesar ukuran font agar lebih mudah dibaca."
+                    },
+                    {
+                        id: 3,
+                        tugasId: 1,
+                        namaSiswa: "Siswa Elegan",
+                        file: { name: 'tugas_puisi_klasik.docx', size: 950 },
+                        tanggalKumpul: new Date('2025-10-11T08:00:00'),
+                        nilai: null,
+                        komentarGuru: null
+                    }
+                ]
+            };
+
+            const appContainer = document.getElementById('app');
+            const modalContainer = document.getElementById('modal-container');
+
+            // =================================================================================
+            // HELPER FUNCTIONS
+            // =================================================================================
+            const formatDate = (date) => {
+                return new Intl.DateTimeFormat('id-ID', {
+                    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                }).format(date);
+            };
+
+            const getStatusTugas = (tugas, pengumpulan) => {
+                const now = new Date();
+                if (pengumpulan) {
+                    return { text: 'Terkumpul', color: 'purple', icon: 'fa-check-circle' };
+                }
+                if (now > tugas.deadline) {
+                    return { text: 'Terlambat', color: 'red', icon: 'fa-times-circle' };
+                }
+                return { text: 'Belum Dikumpulkan', color: 'gray', icon: 'fa-clock' };
+            };
+            
+            const getStatusPengumpulan = (pengumpulan, tugas) => {
+                 if (pengumpulan.tanggalKumpul <= tugas.deadline) {
+                    return { text: 'Tepat Waktu', color: 'green' };
+                }
+                return { text: 'Terlambat', color: 'red' };
+            }
+
+            const showNotification = (message, type = 'success') => {
+                const container = document.getElementById('notification-container');
+                const bgColor = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+                const icon = type === 'success' ? 'fa-check-circle' : 'fa-exclamation-triangle';
+
+                const toast = document.createElement('div');
+                toast.className = `p-4 rounded-lg shadow-lg text-white ${bgColor} animate-fade-in-down mb-2 flex items-center`;
+                toast.innerHTML = `<i class="fas ${icon} mr-3"></i> <span class="font-sans">${message}</span>`;
+
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.classList.remove('animate-fade-in-down');
+                    toast.classList.add('animate-fade-out-up');
+                    toast.addEventListener('animationend', () => toast.remove());
+                }, 3000);
+            };
+
+            // =================================================================================
+            // RENDER FUNCTIONS (UI COMPONENTS)
+            // =================================================================================
+
+            const renderLogin = () => {
+                appContainer.innerHTML = `
+                    <div class="min-h-screen flex items-center justify-center">
+                        <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md text-center">
+                            <i class="fas fa-book-reader text-5xl text-purple-600 mb-4"></i>
+                            <h1 class="text-4xl font-bold mb-2">Kelas Digital</h1>
+                            <p class="text-gray-600 mb-6 text-base">Portal Tugas Modern. Silakan masuk.</p>
+                            <div class="space-y-4 text-left">
+                                <div>
+                                    <label for="username" class="block mb-1 text-lg">Username</label>
+                                    <input type="text" id="username" class="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-base" placeholder="Masukkan username">
+                                </div>
+                                <div>
+                                    <label for="password" class="block mb-1 text-lg">Password</label>
+                                    <input type="password" id="password" class="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-base" placeholder="Masukkan password">
+                                </div>
+                                <div>
+                                    <label for="roleSelector" class="block mb-1 text-lg">Masuk sebagai</label>
+                                    <select id="roleSelector" class="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 text-lg">
+                                        <option value="siswa">Siswa</option>
+                                        <option value="guru">Guru (Admin)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <p id="loginError" class="text-red-500 text-sm mt-4 hidden">Username atau password salah.</p>
+                            <button id="loginBtn" class="w-full mt-6 bg-purple-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-purple-700 transition duration-300 text-xl">
+                                Masuk
+                            </button>
+                        </div>
+                    </div>
+                `;
+            };
+
+            const renderGuruDashboard = () => {
+                const submissionsHtml = state.pengumpulan.map(p => {
+                    const tugas = state.tugas.find(t => t.id === p.tugasId);
+                    const status = getStatusPengumpulan(p, tugas);
+                    return `
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="p-4">${p.namaSiswa}</td>
+                            <td class="p-4">${tugas.judul}</td>
+                            <td class="p-4">
+                                <a data-action="lihat-tugas" data-id="${p.id}" class="text-purple-600 hover:underline cursor-pointer font-medium">
+                                    <i class="fas fa-file-alt mr-1"></i>${p.file.name}
+                                </a>
+                            </td>
+                            <td class="p-4">${formatDate(p.tanggalKumpul)}</td>
+                            <td class="p-4 font-medium text-${status.color}-600">${status.text}</td>
+                            <td class="p-4">
+                                <input type="number" data-id="${p.id}" value="${p.nilai || ''}" placeholder="0-100" class="w-20 p-1 border rounded nilai-input">
+                            </td>
+                            <td class="p-4">
+                                <textarea data-id="${p.id}" placeholder="Beri komentar..." class="w-full p-1 border rounded komentar-input">${p.komentarGuru || ''}</textarea>
+                            </td>
+                            <td class="p-4">
+                                <button data-action="simpan-penilaian" data-id="${p.id}" class="bg-green-500 text-white px-3 py-1 rounded-lg text-sm hover:bg-green-600">Simpan</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+                appContainer.innerHTML = `
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                            <div>
+                                <h1 class="text-4xl font-bold">Dashboard Guru</h1>
+                                <p class="text-gray-500">Selamat datang, ${state.currentUserName}! Anda dapat memeriksa tugas siswa di sini.</p>
+                            </div>
+                            <button id="logoutBtn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition text-lg">
+                                <i class="fas fa-sign-out-alt mr-2"></i>Keluar
+                            </button>
+                        </div>
+                        
+                        <div class="mb-6">
+                             <button id="tambahTugasBtn" class="bg-purple-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-purple-700 transition text-lg">
+                                <i class="fas fa-plus mr-2"></i>Tambah Tugas Baru
+                            </button>
+                        </div>
+
+                        <h2 class="text-3xl font-semibold mb-4">Tugas Terkumpul</h2>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead class="bg-gray-200">
+                                    <tr>
+                                        <th class="p-4 text-left font-semibold text-base">Nama Siswa</th>
+                                        <th class="p-4 text-left font-semibold text-base">Tugas</th>
+                                        <th class="p-4 text-left font-semibold text-base">File</th>
+                                        <th class="p-4 text-left font-semibold text-base">Tanggal Kumpul</th>
+                                        <th class="p-4 text-left font-semibold text-base">Status</th>
+                                        <th class="p-4 text-left font-semibold text-base">Nilai</th>
+                                        <th class="p-4 text-left font-semibold text-base">Komentar</th>
+                                        <th class="p-4 text-left font-semibold text-base">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${submissionsHtml || '<tr><td colspan="8" class="text-center p-4">Belum ada tugas yang dikumpulkan.</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            };
+
+            const renderSiswaDashboard = () => {
+                const tugasHtml = state.tugas.map(tugas => {
+                    const pengumpulan = state.pengumpulan.find(p => p.tugasId === tugas.id && p.namaSiswa === state.currentUserName);
+                    const status = getStatusTugas(tugas, pengumpulan);
+
+                    return `
+                        <div class="bg-white p-6 rounded-lg shadow transition hover:shadow-md">
+                            <div class="flex flex-wrap justify-between items-start gap-2">
+                                <div>
+                                    <h3 class="text-2xl font-bold text-purple-700">${tugas.judul}</h3>
+                                    <p class="text-sm text-red-600 font-semibold mb-2">
+                                        <i class="fas fa-calendar-times mr-1"></i> Deadline: ${formatDate(tugas.deadline)}
+                                    </p>
+                                    <p class="text-gray-600 mb-4">${tugas.deskripsi}</p>
+                                </div>
+                                <span class="text-sm font-medium text-${status.color}-600 bg-${status.color}-100 px-3 py-1 rounded-full whitespace-nowrap">
+                                    <i class="fas ${status.icon} mr-1"></i>
+                                    ${status.text}
+                                </span>
+                            </div>
+                            
+                            ${pengumpulan ? `
+                                <div class="mt-4 border-t pt-4">
+                                    <p class="font-semibold text-base">Tugas Anda:</p>
+                                    <div class="flex items-center text-gray-700 bg-gray-100 p-2 rounded-md mt-2">
+                                        <i class="fas fa-file-alt text-lg mr-3"></i>
+                                        <span>${pengumpulan.file.name}</span>
+                                    </div>
+                                    ${pengumpulan.nilai !== null ? `
+                                        <div class="mt-3">
+                                            <p class="font-semibold text-base">Nilai: <span class="text-2xl font-bold text-green-600">${pengumpulan.nilai}</span></p>
+                                        </div>
+                                        <div class="mt-3 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded-md">
+                                            <p class="font-bold text-base">Komentar dari Guru:</p>
+                                            <p>${pengumpulan.komentarGuru}</p>
+                                        </div>
+                                    ` : `
+                                        <p class="mt-3 text-sm text-gray-500">Tugas Anda sedang diperiksa oleh guru.</p>
+                                    `}
+                                </div>
+                            ` : `
+                                <button data-action="kumpul-tugas" data-id="${tugas.id}" class="mt-4 w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition disabled:bg-gray-400 disabled:cursor-not-allowed text-lg"
+                                    ${new Date() > tugas.deadline ? 'disabled' : ''}>
+                                    <i class="fas fa-upload mr-2"></i>${new Date() > tugas.deadline ? 'Waktu Habis' : 'Kumpulkan Tugas'}
+                                </button>
+                            `}
+                        </div>
+                    `;
+                }).join('');
+
+                appContainer.innerHTML = `
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                            <div>
+                                <h1 class="text-4xl font-bold">Dashboard Siswa</h1>
+                                <p class="text-gray-500">Selamat datang, ${state.currentUserName}!</p>
+                            </div>
+                            <button id="logoutBtn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition text-lg">
+                                <i class="fas fa-sign-out-alt mr-2"></i>Keluar
+                            </button>
+                        </div>
+                        <h2 class="text-3xl font-semibold mb-4">Daftar Tugas</h2>
+                        <div class="space-y-4">
+                            ${tugasHtml}
+                        </div>
+                    </div>
+                `;
+            };
+            
+            const renderModal = ({ title, body, footer }) => {
+                modalContainer.innerHTML = `
+                    <div class="modal-backdrop fixed inset-0 flex items-center justify-center p-4">
+                        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg animate-fade-in-up">
+                            <div class="flex justify-between items-center p-4 border-b">
+                                <h3 class="text-2xl font-bold">${title}</h3>
+                                <button data-action="close-modal" class="text-gray-500 hover:text-gray-800 text-2xl font-bold">&times;</button>
+                            </div>
+                            <div class="p-6">${body}</div>
+                            <div class="flex justify-end p-4 bg-gray-50 border-t rounded-b-lg">
+                                ${footer}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                modalContainer.classList.remove('hidden');
+            };
+            
+            const closeModal = () => {
+                modalContainer.classList.add('hidden');
+                modalContainer.innerHTML = '';
+            }
+
+            // =================================================================================
+            // EVENT HANDLERS & ACTIONS
+            // =================================================================================
+
+            const handleLogin = () => {
+                const username = document.getElementById('username').value;
+                const password = document.getElementById('password').value;
+                const role = document.getElementById('roleSelector').value;
+                const errorEl = document.getElementById('loginError');
+
+                const userList = state.users[role];
+                const user = userList.find(u => u.username === username && u.password === password);
+
+                if (user) {
+                    state.currentUserRole = role;
+                    state.currentUserName = user.nama;
+                    errorEl.classList.add('hidden');
+                    main();
+                } else {
+                    errorEl.classList.remove('hidden');
+                }
+            };
+
+            const handleKumpulTugas = (tugasId) => {
+                const tugas = state.tugas.find(t => t.id === tugasId);
+                renderModal({
+                    title: `Kumpulkan: ${tugas.judul}`,
+                    body: `
+                        <p class="mb-4">Pilih file tugas Anda (PDF, DOCX, PPTX).</p>
+                        <input type="file" id="fileInput" class="w-full p-2 border rounded">
+                        <p id="fileError" class="text-red-500 text-sm mt-2 hidden">Silakan pilih file terlebih dahulu.</p>
+                    `,
+                    footer: `
+                        <button data-action="close-modal" class="bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg mr-2 hover:bg-gray-400 text-lg">Batal</button>
+                        <button data-action="konfirmasi-kumpul" data-id="${tugasId}" class="bg-purple-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-purple-700 text-lg">Unggah</button>
+                    `
+                });
+            };
+
+            const handleKonfirmasiKumpul = (tugasId) => {
+                const fileInput = document.getElementById('fileInput');
+                const file = fileInput.files[0];
+                if (!file) {
+                    document.getElementById('fileError').classList.remove('hidden');
+                    return;
+                }
+
+                const newPengumpulan = {
+                    id: state.pengumpulan.length + 1,
+                    tugasId: parseInt(tugasId),
+                    namaSiswa: state.currentUserName,
+                    file: { name: file.name, size: file.size },
+                    tanggalKumpul: new Date(),
+                    nilai: null,
+                    komentarGuru: null
+                };
+                state.pengumpulan.push(newPengumpulan);
+                closeModal();
+                showNotification('Tugas berhasil dikumpulkan!');
+                renderSiswaDashboard();
+            };
+            
+            const handleTambahTugas = () => {
+                renderModal({
+                    title: 'Buat Tugas Baru',
+                    body: `
+                        <div class="space-y-4">
+                            <div>
+                                <label for="judulTugas" class="block font-medium mb-1">Judul Tugas</label>
+                                <input type="text" id="judulTugas" class="w-full p-2 border rounded font-serif" placeholder="Contoh: Analisis Puisi">
+                            </div>
+                             <div>
+                                <label for="deskripsiTugas" class="block font-medium mb-1">Deskripsi</label>
+                                <textarea id="deskripsiTugas" class="w-full p-2 border rounded" rows="4" placeholder="Jelaskan detail tugas di sini..."></textarea>
+                            </div>
+                             <div>
+                                <label for="deadlineTugas" class="block font-medium mb-1">Deadline</label>
+                                <input type="datetime-local" id="deadlineTugas" class="w-full p-2 border rounded">
+                            </div>
+                            <p id="tambahTugasError" class="text-red-500 text-sm hidden">Semua kolom harus diisi.</p>
+                        </div>
+                    `,
+                    footer: `
+                        <button data-action="close-modal" class="bg-gray-300 text-gray-800 font-bold py-2 px-4 rounded-lg mr-2 hover:bg-gray-400 text-lg">Batal</button>
+                        <button data-action="simpan-tugas-baru" class="bg-purple-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-purple-700 text-lg">Simpan Tugas</button>
+                    `
+                });
+            };
+            
+            const handleSimpanTugasBaru = () => {
+                 const judul = document.getElementById('judulTugas').value;
+                 const deskripsi = document.getElementById('deskripsiTugas').value;
+                 const deadline = document.getElementById('deadlineTugas').value;
+                 const errorEl = document.getElementById('tambahTugasError');
+
+                 if(!judul || !deskripsi || !deadline) {
+                       errorEl.classList.remove('hidden');
+                       return;
+                 }
+                 
+                 const newTugas = {
+                       id: state.tugas.length + 1,
+                       judul,
+                       deskripsi,
+                       deadline: new Date(deadline)
+                 };
+                 state.tugas.push(newTugas);
+                 closeModal();
+                 showNotification('Tugas baru berhasil ditambahkan!');
+                 renderGuruDashboard();
+            }
+
+            const handleSimpanPenilaian = (pengumpulanId) => {
+                const pengumpulan = state.pengumpulan.find(p => p.id === pengumpulanId);
+                const nilai = document.querySelector(`.nilai-input[data-id="${pengumpulanId}"]`).value;
+                const komentar = document.querySelector(`.komentar-input[data-id="${pengumpulanId}"]`).value;
+
+                pengumpulan.nilai = parseInt(nilai) || null;
+                pengumpulan.komentarGuru = komentar;
+                
+                showNotification('Penilaian berhasil disimpan!');
+                renderGuruDashboard();
+            };
+
+            const handleLihatTugas = (pengumpulanId) => {
+                const pengumpulan = state.pengumpulan.find(p => p.id === pengumpulanId);
+                const tugas = state.tugas.find(t => t.id === pengumpulan.tugasId);
+
+                renderModal({
+                    title: `Pratinjau: ${tugas.judul}`,
+                    body: `
+                        <div class="space-y-4 text-left">
+                            <div>
+                                <p class="font-semibold text-gray-500 text-sm">Siswa</p>
+                                <p class="text-lg">${pengumpulan.namaSiswa}</p>
+                            </div>
+                            <div>
+                                <p class="font-semibold text-gray-500 text-sm">File Terkumpul</p>
+                                <p class="text-lg">${pengumpulan.file.name}</p>
+                            </div>
+                             <div>
+                                <p class="font-semibold text-gray-500 text-sm">Waktu Mengumpulkan</p>
+                                <p class="text-lg">${formatDate(pengumpulan.tanggalKumpul)}</p>
+                            </div>
+                             <div class="border-t pt-4">
+                                <p class="font-semibold text-gray-500 text-sm">Deskripsi Tugas Asli</p>
+                                <p>${tugas.deskripsi}</p>
+                            </div>
+                            <div class="mt-4 p-4 border rounded-lg bg-gray-50 h-48 overflow-y-auto">
+                                 <p class="text-gray-500 italic">Konten file tugas akan ditampilkan di sini. Untuk saat ini, ini adalah area pratinjau simulasi.</p>
+                            </div>
+                        </div>
+                    `,
+                    footer: `<button data-action="close-modal" class="bg-gray-400 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-500 text-lg">Tutup</button>`
+                });
+            };
+
+            const main = () => {
+                if (state.currentUserRole === 'guru') {
+                    renderGuruDashboard();
+                } else if (state.currentUserRole === 'siswa') {
+                    renderSiswaDashboard();
+                } else {
+                    renderLogin();
+                }
+            };
+            
+            appContainer.addEventListener('click', (e) => {
+                const target = e.target.closest('[data-action], button'); 
+                if (!target) return;
+                
+                const action = target.dataset.action || target.id;
+                const id = parseInt(target.dataset.id);
+
+                switch (action) {
+                    case 'loginBtn':
+                        handleLogin();
+                        break;
+                    case 'logoutBtn':
+                        state.currentUserRole = null;
+                        state.currentUserName = null; 
+                        main();
+                        break;
+                    case 'tambahTugasBtn':
+                        handleTambahTugas();
+                        break;
+                    case 'simpan-penilaian':
+                        handleSimpanPenilaian(id);
+                        break;
+                    case 'kumpul-tugas':
+                        handleKumpulTugas(id);
+                        break;
+                    case 'lihat-tugas':
+                        handleLihatTugas(id);
+                        break;
+                }
+            });
+            
+            modalContainer.addEventListener('click', (e) => {
+                const target = e.target.closest('[data-action]');
+                
+                // Jika target tidak ditemukan atau target adalah backdrop, tutup modal
+                 if (!target && e.target.classList.contains('modal-backdrop')) {
+                    closeModal();
+                    return;
+                }
+                
+                if (!target) return;
+
+                const action = target.dataset.action;
+                const id = parseInt(target.dataset.id);
+
+                switch (action) {
+                    case 'close-modal':
+                        closeModal();
+                        break;
+                    case 'konfirmasi-kumpul':
+                        handleKonfirmasiKumpul(id);
+                        break;
+                    case 'simpan-tugas-baru':
+                        handleSimpanTugasBaru();
+                        break;
+                }
+            });
+
+            // Jalankan aplikasi
+            main();
+        });
+    </script>
+</body>
+</html>
